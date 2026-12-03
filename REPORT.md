@@ -15,6 +15,7 @@
 | round0 | 20 | 0.568 | 0.721 | 0.781 | 0.750 | 0.845 | 0.148 | 0.712 |
 | round1 | 35 | 0.615 | 0.776 | 0.792 | 0.784 | 0.846 | 0.209 | 0.792 |
 | round2 | 50 | 0.647 | 0.760 | 0.792 | 0.776 | 0.832 | 0.358 | 0.751 |
+| round3 | 65 | 0.599 | 0.776 | 0.792 | 0.784 | 0.836 | 0.285 | 0.674 |
 
 **AP50** đo chất lượng phát hiện của từng lớp ở ngưỡng [IoU](docs/GUIDELINE.md#2-cách-vẽ-box) 0,50. **mAP50** là trung bình AP50 của các lớp có nhãn trong bộ test.
 
@@ -24,10 +25,11 @@
 |---|---:|---|---|
 | round1 | 15 / 15 | 50 / 4 / 3 / 10 / 14 | `d19_207.jpg` (uncertainty `0.9584`): nhiều xe ở xa kích thước nhỏ gần ngưỡng 16 px và xe bị cắt ở mép ảnh nên độ tin cậy rơi vào vùng ~0,5. |
 | round2 | 15 / 15 | 39 / 1 / 1 / 4 / 2 | `d19_113.jpg` (uncertainty `0.8561`): có xe đầu kéo (`truck`) đi sát/chồng lấn với xe con (`car`) phía trước, model phân vân giữa hai lớp và ranh giới box. |
+| round3 | 15 / 15 | 25 / 1 / 0 / 4 / 2 | `d19_110.jpg` (uncertainty `0.5000`, 0 box gợi ý): ảnh chỉ có xe con ở xa, model không chắc chắn nên bỏ trống hoàn toàn. |
 
 ## 4. Phân tích
 
-- **So sánh model sau train với baseline COCO:** Sau 2 vòng active learning (50 ảnh train), `mAP50` tăng từ `0.574` (baseline) lên `0.647` (+0,073). Ở `round0` (20 ảnh), `mAP50` giảm nhẹ xuống `0.568` do `truck` chỉ có 6 box train nên `AP50 truck` tụt từ `0.237` xuống `0.148`, nhưng từ `round1` và `round2` các chỉ số phục hồi và vượt baseline rõ rệt (`Recall` tăng từ `0.760` lên `0.792`).
+- **So sánh model sau train với baseline COCO:** Sau 3 vòng active learning (65 ảnh train), `mAP50` đạt đỉnh ở `round2` (`0.647`, +0,073 so với baseline `0.574`) rồi giảm về `0.599` ở `round3` (dù `Precision` tăng từ `0.760` lên `0.776` và `F1` tăng từ `0.776` lên `0.784`). Ở `round3`, 15 ảnh được chọn chủ yếu chứa `car` (29 box `car`, chỉ 1 `truck` và 0 `pedestrian`), khiến tỷ lệ mất cân bằng lớp tăng lên và kéo `AP50` của `truck` (`0.358 → 0.285`) và `pedestrian` (`0.751 → 0.674`) xuống.
 - **Lớp nào cải thiện nhiều nhất, lớp nào kém nhất và vì sao?**
   - **Cải thiện nhiều nhất:** `truck` tăng từ `0.237` (baseline) và `0.148` (round0) lên `0.358` ở `round2` (+0,121 so với baseline; +0,210 so với round0), và `pedestrian` tăng từ `0.674` lên `0.751` (+0,077, đạt đỉnh `0.792` ở `round1`). Nhờ active learning chọn đúng các ảnh khó chứa xe tải và người đi bộ giúp model học lại đúng quy ước nhãn của bài lab thay vì nhãn COCO gốc.
   - **Kém nhất (nhưng vẫn ổn định cao):** `car` tăng nhẹ từ `0.811` lên `0.832` (+0,021) vì baseline COCO vốn đã nhận diện xe con khá tốt (chiếm 79/96 box test), dư địa tăng ít hơn; ngoài ra `truck` tuy cải thiện nhiều nhất nhưng giá trị tuyệt đối vẫn thấp nhất (`0.358`) do tổng số mẫu `truck` cả ở tập train (14 box qua 3 vòng) lẫn tập test (6 box) đều rất ít.
@@ -44,5 +46,5 @@
   - Số lượng ảnh nhỏ và đặc biệt số box `truck` (6 box) và `pedestrian` (11 box) rất ít, nên chỉ cần model đoán đúng/sai thêm 1–2 box cũng làm `AP50` dao động mạnh (ví dụ `AP50 truck` biến động từ `0.237 → 0.148 → 0.209 → 0.358`).
   - Các khung hình đến từ 3 đoạn ghi có bối cảnh ánh sáng và góc camera tương đồng, chưa đại diện cho điều kiện ban đêm, mưa hoặc góc nhìn khác.
 - **Tôi dừng ở vòng nào, vì sao và sẽ làm gì nếu có thêm hai giờ?**
-  - Dừng ở **`round2`** (tổng 50 ảnh train) vì đã hoàn thành đủ 2 vòng active learning theo yêu cầu, `mAP50` tăng ổn định qua từng vòng (`0.568 → 0.615 → 0.647`) và gần hết thời lượng bài lab.
+  - Dừng ở **`round3`** (tổng 65 ảnh train) vì đã hoàn thành cả vòng tự chọn và thấy rõ hiện tượng bão hòa/mất cân bằng lớp khi các ảnh bất định ở vòng 3 không còn bổ sung mẫu `pedestrian` và `truck`.
   - Nếu có thêm 2 giờ: thực hiện tiếp `round3` để bổ sung thêm mẫu cho lớp thiểu số (`truck` và `pedestrian`), kiểm tra lại toàn bộ `results/round2/preview.jpg` và `test_predictions.csv` để tìm các mẫu cứng bị nhầm giữa `car` và `truck`, đồng thời thử nghiệm tăng độ phân giải đầu vào (`imgsz`) hoặc tinh chỉnh ngưỡng confidence trên tập validation tách riêng (không dùng tập test) nhằm cải thiện phát hiện xe nhỏ ở xa.
